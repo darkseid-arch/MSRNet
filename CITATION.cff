@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "This record identifies the MSRNet software project. Cite the associated manuscript using verified author and publication metadata when available; the supplied PDF omits those fields."
+title: "MSRNet: Retinal Vessel Segmentation Code"
+type: software
+authors:
+  - name: "MSRNet software project"
+abstract: "PyTorch code accompanying MSRNet: Multi-Scale Recurrent Encoder-Decoder Network for Retinal Vessel Segmentation."
+keywords:
+  - retinal vessel segmentation
+  - recurrent decoder
+  - optical flow warping
+  - PyTorch
