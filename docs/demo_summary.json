@@ -1,0 +1,31 @@
+{
+  "scope": "Synthetic software demonstration, not clinical or real-dataset validation.",
+  "steps": 120,
+  "size": 96,
+  "seed": 24,
+  "held_out_seed": 901,
+  "training_examples": 6,
+  "optimizer": "Adam, lr=0.002 (demo setting)",
+  "parameters": 142878,
+  "loss_first": 3.6922264099121094,
+  "loss_last": 1.5737149715423584,
+  "seconds": 21.309926799993264,
+  "predicted_vessel_pixels": 985,
+  "metrics": {
+    "Acc": 0.8851996867658575,
+    "Se": 0.5872576177285319,
+    "Sp": 0.9722728192673548,
+    "F1": 0.6982297241663236,
+    "MCC": 0.6480369127883813,
+    "AUC": 0.9603225260287458,
+    "AUC_mode": "exact",
+    "threshold": 0.5,
+    "valid_pixels": 6385,
+    "confusion": {
+      "TN": 4804,
+      "FP": 137,
+      "FN": 596,
+      "TP": 848
+    }
+  }
+}
