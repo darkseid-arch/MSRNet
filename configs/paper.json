@@ -1,0 +1,4 @@
+{
+  "model": {"backbone": "vgg16", "channels": 32, "reduction": 16, "coordinate_activation": "hardswish", "shared_decoder": true, "cross_scale": true},
+  "training": {"epochs": 1000, "batch_size": 8, "size": 512, "lr": 0.001, "min_lr": 0.0, "momentum": 0.9, "weight_decay": 0.001, "boundary_alpha": 0.01, "augment": true, "nam_l1": 0.0, "seed": 42}
+}
