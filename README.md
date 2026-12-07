@@ -38,6 +38,10 @@ A prepared [offline demo](demo.html) is included. Download the HTML file and ope
 
 The decoder predicts a two-channel displacement field in pixel units and uses differentiable bilinear sampling to warp the previous state. It shares a learned recurrent cell across four scales. All five heads receive the loss in Eqs. (22)-(25); the fixed boundary coefficient is 0.01.
 
+## GPU training and validation
+
+See [GPU.md](GPU.md) for CUDA wheel installation, device diagnostics, dataset requirements, smaller-batch starting profiles, training/validation commands and memory troubleshooting. The shared entry points are `python gpu.py doctor`, `python gpu.py train ...` and `python gpu.py validate ...`. This GPU update was statically reviewed; no local model training or GPU execution was performed.
+
 ## Installation
 
 Use Python 3.10+ with matching PyTorch/TorchVision builds. Local validation used Python 3.12.16, PyTorch 2.5.1+cpu and TorchVision 0.20.1+cpu.

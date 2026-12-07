@@ -8,6 +8,7 @@ import random
 import numpy as np
 from PIL import Image
 import torch
+from gpu_runtime import Precision, floats, require_device
 from torch.utils.data import DataLoader
 
 from msrnet import MSRNet,ModelConfig
@@ -37,14 +38,15 @@ def train(args):
     batch_size=options.get("batch_size",8) if args.batch_size is None else args.batch_size
     if min(epochs,batch_size)<1 or args.workers<0:raise ValueError("Invalid epoch, batch or worker count")
     if options.get("lr",.001)<=0 or options.get("min_lr",0)<0:raise ValueError("Invalid learning rate")
-    seed_everything(options.get("seed",42));device=torch.device(args.device)
+    seed_everything(options.get("seed",42));device=require_device(args.device)
+    precision=Precision(device,getattr(args,"precision","fp32"))
     training=VesselDataset(args.train,options.get("size",512),options.get("augment",True))
     validation=VesselDataset(args.val,options.get("size",512),False);validate_disjoint(training,validation)
     output=Path(args.output);output.mkdir(parents=True,exist_ok=True)
     if (output/"last.pt").exists() and not args.resume:raise FileExistsError("Run exists; resume last.pt or select another output")
     generator=torch.Generator().manual_seed(options.get("seed",42))
     loaders=[DataLoader(dataset,batch_size=batch_size,shuffle=i==0,num_workers=args.workers,
-                        generator=generator,collate_fn=collate,worker_init_fn=worker_seed)
+                        generator=generator,collate_fn=collate,worker_init_fn=worker_seed,pin_memory=device.type=="cuda")
              for i,dataset in enumerate((training,validation))]
     signature={"config":config,"epochs":epochs,"batch_size":batch_size,"workers":args.workers,
                "manifests":[{"path":str(Path(p).resolve()),"sha256":hashlib.sha256(Path(p).read_bytes()).hexdigest()} for p in (args.train,args.val)]}
@@ -57,6 +59,7 @@ def train(args):
         if signature!=state["training_signature"]:raise ValueError("Resume requires matching config, manifests, epoch limit and workers")
         model.load_state_dict(state["model"]);optimizer.load_state_dict(state["optimizer"])
         start,best=state["epoch"]+1,state["best_validation_loss"];restore_rng(state["rng"],generator)
+        precision.restore(state)
     criterion=VesselLoss(options.get("boundary_alpha",.01));write_json(output/"config.json",signature)
     for epoch in range(start,epochs):
         record={"epoch":epoch+1}
@@ -69,18 +72,18 @@ def train(args):
                     for group in optimizer.param_groups:group["lr"]=rate
                     optimizer.zero_grad(set_to_none=True)
                 with torch.set_grad_enabled(phase=="train"):
-                    loss=criterion(model(images),target,valid,distance)["total"]
+                    with precision.autocast():
+                        prediction=model(images)
+                    loss=criterion(floats(prediction),target,valid,distance)["total"]
                     if options.get("nam_l1",0):loss=loss+options["nam_l1"]*model.nam_penalty()
                     if not torch.isfinite(loss):raise FloatingPointError("Nonfinite loss")
                     if phase=="train":
-                        loss.backward()
-                        if options.get("grad_clip") is not None:torch.nn.utils.clip_grad_norm_(model.parameters(),options["grad_clip"],error_if_nonfinite=True)
-                        optimizer.step()
+                        precision.backward_step(loss,optimizer,model.parameters(),options.get("grad_clip"))
                 total+=float(loss.detach())*len(images);count+=len(images)
             record[phase+"_loss"]=total/count
         improved=record["val_loss"]<best;best=min(best,record["val_loss"])
         state={"model":model.state_dict(),"model_config":cfg.to_dict(),"optimizer":optimizer.state_dict(),"epoch":epoch,
-               "best_validation_loss":best,"training_signature":signature,"rng":capture_rng(generator)}
+               "best_validation_loss":best,"training_signature":signature,"rng":capture_rng(generator),**precision.state()}
         if improved:atomic_save(state,output/"best.pt")
         atomic_save(state,output/"last.pt")
         record["lr"]=optimizer.param_groups[0]["lr"]
@@ -113,7 +116,7 @@ def main():
     p=sub.add_parser("train");p.add_argument("--config",default=str(Path(__file__).parent/"configs/paper.json"))
     for name in ("train","val"):p.add_argument("--"+name,required=True)
     p.add_argument("--output",default="runs/msrnet");p.add_argument("--resume");p.add_argument("--encoder-weights")
-    p.add_argument("--epochs",type=int);p.add_argument("--batch-size",type=int);p.add_argument("--workers",type=int,default=0)
+    p.add_argument("--precision",choices=["fp32","fp16","bf16"],default="fp32");p.add_argument("--epochs",type=int);p.add_argument("--batch-size",type=int);p.add_argument("--workers",type=int,default=0)
     for name in ("predict","evaluate"):
         q=sub.add_parser(name);q.add_argument("--checkpoint",required=True);q.add_argument("--image" if name=="predict" else "--manifest",required=True)
         q.add_argument("--output",default="outputs/"+name);q.add_argument("--size",type=int,default=512)
